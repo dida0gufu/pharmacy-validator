@@ -1,0 +1,9 @@
+name: C Engine Build Check
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile validator
+        run: gcc -O2 -Wall cpp/main.c cpp/parser.c cpp/lex.yy.c -o pharmacy_validator -lm

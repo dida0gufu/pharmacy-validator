@@ -1,17 +1,13 @@
 import csv
+import html
 import io
 import json
 import os
 import re
+import stat
 import subprocess
 from datetime import datetime
 import streamlit as st
-
-st.set_page_config(
-    page_title="Group 4: Pharmacy Dosage & Prescription Rule Validator",
-    page_icon="💊",
-    layout="wide",
-)
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 BINARY_PATH = os.path.join(ROOT_DIR, "pharmacy_validator")
@@ -20,6 +16,18 @@ C_SOURCES = [
     os.path.join(ROOT_DIR, "cpp", "parser.c"),
     os.path.join(ROOT_DIR, "cpp", "lex.yy.c"),
 ]
+
+ICON_CANDIDATES = [
+    os.path.join(ROOT_DIR, "icon.png"),
+    os.path.join(ROOT_DIR, "assets", "icon.png"),
+]
+PAGE_ICON = next((p for p in ICON_CANDIDATES if os.path.exists(p)), "💊")
+
+st.set_page_config(
+    page_title="Group 4: Pharmacy Dosage & Prescription Rule Validator",
+    page_icon=PAGE_ICON,
+    layout="wide",
+)
 
 SYMPTOMS = [
     "fever", "pain", "infection", "cough",
@@ -219,7 +227,6 @@ st.markdown(
         font-size: 0.78rem;
         font-weight: 700;
     }
-    /* Styled bottom popover buttons (API / CLI Payload & Settings) */
     [data-testid="stPopover"] > button {
         background: linear-gradient(125deg, #0f172a 0%, #0f766e 100%) !important;
         color: #f8fafc !important;
@@ -258,12 +265,22 @@ st.markdown(
 def compile_engine(force=False):
     if not force and os.path.exists(BINARY_PATH) and os.access(BINARY_PATH, os.X_OK):
         return True, "Binary ready"
-    if not all(os.path.exists(p) for p in C_SOURCES):
-        return False, "Missing C source files under cpp/."
+    missing = [p for p in C_SOURCES if not os.path.exists(p)]
+    if missing:
+        return False, f"Missing C source files: {', '.join(missing)}"
     cmd = ["gcc", "-O2", "-Wall", *C_SOURCES, "-o", BINARY_PATH, "-lm"]
-    proc = subprocess.run(cmd, text=True, capture_output=True)
+    try:
+        proc = subprocess.run(cmd, text=True, capture_output=True, timeout=30)
+    except FileNotFoundError:
+        return False, "gcc not found. Ensure packages.txt contains gcc."
+    except subprocess.TimeoutExpired:
+        return False, "gcc compilation timed out."
     if proc.returncode != 0:
         return False, proc.stderr or proc.stdout or "gcc compilation failed."
+    try:
+        os.chmod(BINARY_PATH, os.stat(BINARY_PATH).st_mode | stat.S_IXUSR)
+    except OSError:
+        pass
     return True, "Compiled successfully"
 
 
@@ -278,12 +295,12 @@ def parse_engine_output(raw):
 def render_status_html(css_class, label, dis_str, drug_str, dose_str, max_dose_val):
     return (
         f'<div class="status-card {css_class}">'
-        f'<div class="status-title">{label}</div>'
+        f'<div class="status-title">{html.escape(str(label))}</div>'
         f'<div class="status-grid">'
-        f'<div class="metric-box"><span>Disease</span><strong>{dis_str}</strong></div>'
-        f'<div class="metric-box"><span>Drug</span><strong>{drug_str}</strong></div>'
-        f'<div class="metric-box"><span>Computed Dose</span><strong>{dose_str}</strong></div>'
-        f'<div class="metric-box"><span>MAX_DOSE Limit</span><strong>{max_dose_val} mg</strong></div>'
+        f'<div class="metric-box"><span>Disease</span><strong>{html.escape(str(dis_str))}</strong></div>'
+        f'<div class="metric-box"><span>Drug</span><strong>{html.escape(str(drug_str))}</strong></div>'
+        f'<div class="metric-box"><span>Computed Dose</span><strong>{html.escape(str(dose_str))}</strong></div>'
+        f'<div class="metric-box"><span>MAX_DOSE Limit</span><strong>{html.escape(str(max_dose_val))} mg</strong></div>'
         f'</div></div>'
     )
 
@@ -292,7 +309,8 @@ def run_engine(age_val, weight_val, symptom_val, max_dose_val, rule_val, timeout
     ok, build_msg = compile_engine(force=False)
     if not ok:
         return f"[Build Error]\n{build_msg}"
-    payload = f"{age_val}\n{weight_val}\n{symptom_val}\n{max_dose_val}\n{rule_val}\nexit\n"
+    clean_rule = " ".join(str(rule_val).splitlines()).strip()
+    payload = f"{age_val}\n{weight_val}\n{symptom_val}\n{max_dose_val}\n{clean_rule}\nexit\n"
     try:
         proc = subprocess.run(
             [BINARY_PATH],
@@ -301,7 +319,12 @@ def run_engine(age_val, weight_val, symptom_val, max_dose_val, rule_val, timeout
             capture_output=True,
             timeout=timeout_sec,
         )
-        return (proc.stdout or "") + (("\n[STDERR]\n" + proc.stderr) if proc.stderr else "")
+        out = proc.stdout or ""
+        if proc.stderr:
+            out += f"\n[STDERR]\n{proc.stderr}"
+        return out or "[Engine returned empty output]"
+    except subprocess.TimeoutExpired:
+        return f"[Execution Error] Engine timed out after {timeout_sec}s."
     except Exception as exc:
         return f"[Execution Error] {exc}"
 
@@ -348,7 +371,7 @@ with tab1:
         preset_name = st.selectbox("Quick Test Presets", list(PRESETS.keys()))
     with b_col:
         st.write("")
-        if st.button("Load Preset", use_container_width=True):
+        if st.button("Load Preset", width="stretch"):
             p_age, p_weight, p_symptom, p_max, p_rule = PRESETS[preset_name]
             st.session_state.age = p_age
             st.session_state.weight = p_weight
@@ -377,15 +400,16 @@ with tab1:
 
     v_col, cl_col = st.columns([3, 1])
     with v_col:
-        validate_clicked = st.button("Validate Rule", type="primary", use_container_width=True)
+        validate_clicked = st.button("Validate Rule", type="primary", width="stretch")
     with cl_col:
-        if st.button("Clear Audit Log", use_container_width=True):
+        if st.button("Clear Audit Log", width="stretch"):
             st.session_state.history = []
             st.rerun()
 
     if validate_clicked:
+        clean_rule = " ".join(rule.splitlines()).strip()
         raw = run_engine(
-            age, weight, symptom, max_dose, rule.strip(), st.session_state.timeout_sec
+            age, weight, symptom, max_dose, clean_rule, st.session_state.timeout_sec
         )
         status, css_class, badge = parse_engine_output(raw)
         dose_m = re.search(r"Dose:\s*([0-9.]+)\s*mg", raw)
@@ -409,7 +433,7 @@ with tab1:
                 "Drug": drug_str,
                 "Dose": dose_str,
                 "Status": status,
-                "Rule": rule.strip(),
+                "Rule": clean_rule,
             },
         )
 
@@ -424,12 +448,15 @@ with tab1:
     with right_col:
         st.markdown('<div class="console-title">Engine Output (Flex + C)</div>', unsafe_allow_html=True)
         console_text = st.session_state.raw_output or "Waiting for rule validation..."
-        st.markdown(f'<div class="console-box">{console_text}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="console-box">{html.escape(console_text)}</div>',
+            unsafe_allow_html=True,
+        )
 
 with tab2:
     st.markdown('<div class="section-label">Validation History &amp; Export</div>', unsafe_allow_html=True)
     rows = st.session_state.history
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(rows, width="stretch", hide_index=True)
 
     csv_buf = io.StringIO()
     writer = csv.DictWriter(csv_buf, fieldnames=HEADERS)
@@ -440,10 +467,10 @@ with tab2:
     with dl1:
         st.download_button(
             "Download CSV Report",
-            data=csv_buf.getvalue().encode("utf-8"),
+            data=csv_buf.getvalue().encode("utf-8-sig"),
             file_name="validation_log.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
     with dl2:
         st.download_button(
@@ -451,7 +478,7 @@ with tab2:
             data=json.dumps(rows, indent=2, ensure_ascii=False).encode("utf-8"),
             file_name="validation_log.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )
 
 with tab3:
@@ -472,10 +499,11 @@ st.markdown(
 
 b1, b2, b3 = st.columns(3)
 with b1:
-    with st.popover("⚡ API / CLI Payload", use_container_width=True):
+    with st.popover("⚡ API / CLI Payload", width="stretch"):
+        clean_rule_preview = " ".join(str(st.session_state.rule).splitlines()).strip()
         st.code(
             f"{st.session_state.age}\n{st.session_state.weight}\n{st.session_state.symptom}\n"
-            f"{st.session_state.max_dose}\n{st.session_state.rule}\nexit\n",
+            f"{st.session_state.max_dose}\n{clean_rule_preview}\nexit\n",
             language="text",
         )
 with b2:
@@ -484,11 +512,11 @@ with b2:
         unsafe_allow_html=True,
     )
 with b3:
-    with st.popover("⚙️ Settings", use_container_width=True):
+    with st.popover("⚙️ Settings", width="stretch"):
         st.session_state.timeout_sec = st.slider(
             "Engine timeout (sec)", min_value=3, max_value=30, value=st.session_state.timeout_sec
         )
-        if st.button("Recompile C Engine", use_container_width=True):
+        if st.button("Recompile C Engine", width="stretch"):
             ok, msg = compile_engine(force=True)
             st.session_state.build_status = msg
             if ok:

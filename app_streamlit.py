@@ -355,7 +355,7 @@ st.markdown(
             <span class="pill">Offline-Ready C Engine</span>
         </div>
         <h1>Pharmacy Dosage &amp; Prescription Rule Validator</h1>
-        <p>Interactive Clinical Safety Console · Compiler Design Coursework</p>
+        <p>Using drug by Safety Console · Compiler Design Lab project</p>
     </div>
     """,
     unsafe_allow_html=True,

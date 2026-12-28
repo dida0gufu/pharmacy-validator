@@ -70,9 +70,13 @@ st.markdown(
             linear-gradient(180deg, #f8fafc 0%, #eaf3f6 100%);
         font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     }
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+        height: 3.2rem !important;
+    }
     .block-container {
         max-width: 960px !important;
-        padding-top: 1.8rem !important;
+        padding-top: 3.4rem !important;
         padding-bottom: 3rem !important;
         margin: 0 auto !important;
     }
@@ -83,6 +87,7 @@ st.markdown(
         padding: 20px 24px;
         box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
         border: 1px solid rgba(255, 255, 255, 0.18);
+        margin-top: 6px;
         margin-bottom: 14px;
     }
     #app-header .badge-row {
@@ -111,14 +116,6 @@ st.markdown(
         margin: 4px 0 0 0;
         color: rgba(255, 255, 255, 0.92) !important;
         font-size: 0.88rem;
-    }
-    .panel-card {
-        background: #ffffff;
-        border: 1px solid #dbeafe;
-        border-radius: 16px;
-        padding: 16px 18px;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
-        margin-bottom: 14px;
     }
     .section-label {
         font-size: 0.78rem;
@@ -198,8 +195,8 @@ st.markdown(
         overflow-y: auto;
     }
     #g4-footer {
-        margin-top: 12px;
-        margin-bottom: 10px;
+        margin-top: 14px;
+        margin-bottom: 12px;
         background: linear-gradient(90deg, #ecfeff 0%, #eff6ff 50%, #f0fdf4 100%);
         border: 1px solid #99f6e4;
         border-left: 5px solid #0f766e;
@@ -222,26 +219,35 @@ st.markdown(
         font-size: 0.78rem;
         font-weight: 700;
     }
+    /* Styled bottom popover buttons (API / CLI Payload & Settings) */
+    [data-testid="stPopover"] > button {
+        background: linear-gradient(125deg, #0f172a 0%, #0f766e 100%) !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+        border-radius: 12px !important;
+        font-weight: 700 !important;
+        min-height: 44px !important;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16) !important;
+        transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    }
+    [data-testid="stPopover"] > button:hover {
+        background: linear-gradient(125deg, #0f766e 0%, #0369a1 100%) !important;
+        border-color: #99f6e4 !important;
+        transform: translateY(-1px) !important;
+    }
     .action-bar {
         background: linear-gradient(90deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
-        border-radius: 14px;
-        padding: 10px 14px;
+        border-radius: 12px;
+        min-height: 44px;
+        padding: 8px 14px;
         border: 1px solid #334155;
         display: flex;
-        flex-wrap: wrap;
         justify-content: center;
         align-items: center;
-        gap: 10px;
         color: #f8fafc;
-        font-size: 0.82rem;
-        font-weight: 600;
-    }
-    .action-chip {
-        background: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 8px;
-        padding: 5px 12px;
-        color: #f8fafc;
+        font-size: 0.84rem;
+        font-weight: 700;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
     }
     </style>
     """,
@@ -335,7 +341,6 @@ st.markdown(
 tab1, tab2, tab3 = st.tabs(["Validator Workspace", "Audit Log & Reports", "Supported Domain"])
 
 with tab1:
-    st.markdown('<div class="panel-card">', unsafe_allow_html=True)
     st.markdown('<div class="section-label">1. Patient &amp; Rule Input</div>', unsafe_allow_html=True)
 
     p_col, b_col = st.columns([3, 1])
@@ -377,7 +382,6 @@ with tab1:
         if st.button("Clear Audit Log", use_container_width=True):
             st.session_state.history = []
             st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
 
     if validate_clicked:
         raw = run_engine(
@@ -409,8 +413,7 @@ with tab1:
             },
         )
 
-    st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-    st.markdown('<div class="section-label">2. Live Verdict &amp; Engine Console</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-label" style="margin-top:18px;">2. Live Verdict &amp; Engine Console</div>', unsafe_allow_html=True)
     left_col, right_col = st.columns([1, 2])
     with left_col:
         if st.session_state.last_verdict:
@@ -422,10 +425,8 @@ with tab1:
         st.markdown('<div class="console-title">Engine Output (Flex + C)</div>', unsafe_allow_html=True)
         console_text = st.session_state.raw_output or "Waiting for rule validation..."
         st.markdown(f'<div class="console-box">{console_text}</div>', unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
 
 with tab2:
-    st.markdown('<div class="panel-card">', unsafe_allow_html=True)
     st.markdown('<div class="section-label">Validation History &amp; Export</div>', unsafe_allow_html=True)
     rows = st.session_state.history
     st.dataframe(rows, use_container_width=True, hide_index=True)
@@ -452,15 +453,12 @@ with tab2:
             mime="application/json",
             use_container_width=True,
         )
-    st.markdown("</div>", unsafe_allow_html=True)
 
 with tab3:
-    st.markdown('<div class="panel-card">', unsafe_allow_html=True)
     st.markdown("### Supported Clinical Vocabulary")
     st.markdown("- **Symptoms (8):** " + ", ".join(f"`{s}`" for s in SYMPTOMS))
     st.markdown("- **Diseases (9):** " + ", ".join(f"`{d}`" for d in DISEASES))
     st.markdown("- **Drugs (11):** " + ", ".join(f"`{dr}`" for dr in DRUGS))
-    st.markdown("</div>", unsafe_allow_html=True)
 
 st.markdown(
     """
@@ -482,7 +480,7 @@ with b1:
         )
 with b2:
     st.markdown(
-        '<div class="action-bar"><span class="action-chip">Built with Streamlit + GCC</span></div>',
+        '<div class="action-bar">Built with Streamlit + GCC</div>',
         unsafe_allow_html=True,
     )
 with b3:
